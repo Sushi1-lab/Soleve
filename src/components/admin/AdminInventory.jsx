@@ -63,6 +63,7 @@ export default function AdminInventory() {
   const [stockFilter, setStockFilter] = useState("all");
 
   const [selected, setSelected] = useState(null);
+  const [tab, setTab] = useState("stock");
   const [error, setError] = useState("");
   const [logsError, setLogsError] = useState("");
   const [message, setMessage] = useState("");
@@ -195,6 +196,12 @@ export default function AdminInventory() {
     stockFilter,
   ]);
 
+  const filteredProducts = useMemo(() => {
+    const ids = new Set(filteredVariants.map(item => item.product.id));
+    return products.filter(product => ids.has(product.id)).sort((a,b) =>
+      String(a.name || "").localeCompare(String(b.name || "")));
+  }, [products, filteredVariants]);
+
   const selectedProduct = selected
     ? products.find(
         (product) =>
@@ -253,7 +260,7 @@ export default function AdminInventory() {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
 
       {/* Heading */}
       <div>
@@ -307,10 +314,10 @@ export default function AdminInventory() {
         />
 
         <StatCard
-          title="Stock Variants"
-          value={statistics.variants}
+          title="Total Products"
+          value={products.length}
           icon={Package}
-          description="Product and size combinations"
+          description="All inventory products"
           index={1}
         />
 
@@ -334,6 +341,15 @@ export default function AdminInventory() {
 
       </div>
 
+      <div className="flex gap-2 border-b border-gray-200" role="group" aria-label="Inventory view">
+        {[ ["stock", "Stock Overview", Package], ["history", "Stock History", History] ].map(([id, label, Icon]) => (
+          <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}
+            className={`flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 ${tab === id ? "border-mocha text-mocha" : "border-transparent text-gray-500 hover:text-onyx"}`}>
+            <Icon size={17} />{label}
+          </button>
+        ))}
+      </div>
+      {tab === "stock" && <>
       {/* Filters */}
       <div className="flex flex-col md:flex-row gap-4">
 
@@ -388,189 +404,44 @@ export default function AdminInventory() {
 
       </div>
 
-      {/* Stock Table */}
       <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
-
-        <div className="p-6 border-b border-gray-100">
-
-          <h2 className="text-lg font-semibold">
-            Stock Overview
-          </h2>
-
-          <p className="text-xs text-gray-400 mt-2">
-            Manage inventory for each product and size.
-          </p>
-
+        <div className="px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+          <div><h2 className="font-semibold">Stock Overview</h2><p className="text-xs text-gray-500 mt-1">All sizes shown together for each matching product.</p></div>
+          <div className="flex flex-wrap gap-3 text-xs">
+            <span className="text-green-700">● In stock</span><span className="text-amber-700">● Low (1–5)</span><span className="text-red-600">● Out of stock</span>
+          </div>
         </div>
-
         <div className="overflow-x-auto">
-
-          <table className="w-full min-w-[800px] text-left">
-
-            <thead className="bg-[#F7F6F3]">
-
-              <tr className="text-xs text-gray-500">
-
-                {[
-                  "Product",
-                  "Size",
-                  "Available Stock",
-                  "Stock Status",
-                  "Visibility",
-                  "Action",
-                ].map((heading) => (
-                  <th
-                    key={heading}
-                    className="px-6 py-4 font-medium"
-                  >
-                    {heading}
-                  </th>
-                ))}
-
-              </tr>
-
+          <table className="w-full min-w-[680px] text-left text-sm">
+            <thead className="bg-[#F7F6F3] text-gray-500 text-xs">
+              <tr>{["Product", "S", "M", "L", "Total", "Visibility", "Action"].map((heading,i) => <th key={heading} scope="col" className={`px-4 py-3 font-medium ${i >= 1 && i <= 4 ? "text-center" : ""}`}>{heading}</th>)}</tr>
             </thead>
-
             <tbody className="divide-y divide-gray-100">
-
-              {filteredVariants.map((item) => (
-                <tr
-                  key={item.id}
-                  className="hover:bg-gray-50"
-                >
-
-                  <td className="px-6 py-4">
-
-                    <div className="flex items-center gap-4">
-
-                      <div className="w-12 h-14 bg-sand rounded-lg overflow-hidden shrink-0 flex items-center justify-center">
-
-                        {item.product.image ? (
-                          <img
-                            src={item.product.image}
-                            alt={item.product.name}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <Package
-                            size={20}
-                            className="text-mocha"
-                          />
-                        )}
-
-                      </div>
-
-                      <div>
-
-                        <p className="text-sm font-semibold">
-                          {item.product.name}
-                        </p>
-
-                        <p className="text-xs text-gray-400 mt-1">
-                          {item.product.collection}
-                        </p>
-
-                      </div>
-
-                    </div>
-
-                  </td>
-
-                  <td className="px-6 py-4">
-
-                    <span className="inline-flex w-9 h-9 items-center justify-center border border-gray-200 rounded-lg text-sm font-medium">
-                      {item.size}
-                    </span>
-
-                  </td>
-
-                  <td className="px-6 py-4">
-
-                    <span className="text-lg font-semibold">
-                      {item.stock}
-                    </span>
-
-                    <span className="text-xs text-gray-400 ml-2">
-                      units
-                    </span>
-
-                  </td>
-
-                  <td className="px-6 py-4">
-
-                    <span
-                      className={`inline-flex px-3 py-1.5 rounded-full text-xs font-medium ${
-                        item.stock === 0
-                          ? "bg-red-50 text-red-600"
-                          : item.stock <= LOW_STOCK
-                          ? "bg-amber-50 text-amber-600"
-                          : "bg-green-50 text-green-700"
-                      }`}
-                    >
-                      {item.stock === 0
-                        ? "Out of Stock"
-                        : item.stock <= LOW_STOCK
-                        ? "Low Stock"
-                        : "In Stock"}
-                    </span>
-
-                  </td>
-
-                  <td className="px-6 py-4 text-xs text-gray-500">
-                    {item.product.active
-                      ? "Active"
-                      : "Inactive"}
-                  </td>
-
-                  <td className="px-6 py-4">
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setSelected({
-                          productId: item.product.id,
-                          size: item.size,
-                        })
-                      }
-                      className="flex items-center gap-2 px-4 py-2.5 border border-gray-200 rounded-lg text-xs hover:bg-sand hover:border-mocha"
-                    >
-                      <SlidersHorizontal size={15} />
-                      Adjust
-                    </button>
-
-                  </td>
-
+              {filteredProducts.map(product => (
+                <tr key={product.id} className="hover:bg-gray-50">
+                  <td className="px-4 py-3"><div className="flex items-center gap-3">
+                    <div className="w-10 h-12 bg-sand rounded-md overflow-hidden shrink-0 flex items-center justify-center">
+                      {product.image ? <img src={product.image} alt="" className="w-full h-full object-cover" /> : <Package size={18} className="text-mocha" />}
+                    </div><div><p className="font-semibold">{product.name}</p><p className="text-xs text-gray-500">{product.collection}</p></div>
+                  </div></td>
+                  {SIZES.map(size => { const stock = getStock(product,size); const status = stock === 0 ? "Out of stock" : stock <= LOW_STOCK ? "Low stock" : "In stock"; return (
+                    <td key={size} className="px-3 py-3 text-center"><span title={`${size}: ${status}`} aria-label={`${size}: ${stock} units, ${status}`} className={`inline-flex min-w-10 justify-center rounded-md px-3 py-2 font-semibold tabular-nums ${stock === 0 ? "bg-red-50 text-red-700" : stock <= LOW_STOCK ? "bg-amber-50 text-amber-700" : "bg-green-50 text-green-700"}`}>{stock}</span></td>
+                  ); })}
+                  <td className="px-4 py-3 text-center font-semibold tabular-nums">{SIZES.reduce((sum,size) => sum + getStock(product,size),0)}</td>
+                  <td className="px-4 py-3 text-xs text-gray-500">{product.active ? "Active" : "Inactive"}</td>
+                  <td className="px-4 py-3"><div className="flex items-center gap-2"><SlidersHorizontal size={15} className="text-mocha" /><select aria-label={`Adjust stock for ${product.name}`} value="" onChange={e => { if(e.target.value) setSelected({productId:product.id,size:e.target.value}); }} className="border border-gray-200 rounded-lg px-2 py-2 text-xs bg-white"><option value="" disabled>Adjust</option>{SIZES.map(size => <option key={size} value={size}>Size {size}</option>)}</select></div></td>
                 </tr>
               ))}
-
-              {filteredVariants.length === 0 && (
-                <tr>
-
-                  <td
-                    colSpan={6}
-                    className="py-16 text-center text-sm text-gray-400"
-                  >
-                    No inventory matches your filters.
-                  </td>
-
-                </tr>
-              )}
-
+              {!filteredProducts.length && <tr><td colSpan={7} className="py-12 text-center text-gray-500">No inventory matches your filters.</td></tr>}
             </tbody>
-
           </table>
-
         </div>
-
-        <div className="px-6 py-4 border-t border-gray-100 text-xs text-gray-400">
-          Showing {filteredVariants.length} of{" "}
-          {variants.length} stock variants
-        </div>
-
+        <div className="px-5 py-3 border-t border-gray-100 text-xs text-gray-500">Showing {filteredProducts.length} of {products.length} products</div>
       </div>
+      </>}
 
       {/* Stock Movement History */}
-      <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
+      {tab === "history" && <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
 
         <div className="p-6 border-b border-gray-100">
 
@@ -716,6 +587,8 @@ export default function AdminInventory() {
         )}
 
       </div>
+
+      }
 
       {/* Adjustment Modal */}
       {selected && selectedProduct && (

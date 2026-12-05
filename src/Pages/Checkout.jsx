@@ -16,11 +16,14 @@ import {
   Banknote,
   LockKeyhole,
   CreditCard,
+  QrCode,
   LoaderCircle,
   AlertCircle,
   MapPin,
   UserRound,
 } from "lucide-react";
+
+import QRPayment from "../components/QRPayment";
 
 import { useCart } from "../context/CartContext";
 import { useAuth } from "../context/AuthContext";
@@ -154,8 +157,13 @@ function CheckoutContent({ user, profile }) {
     notes: "",
   });
 
+  const [deliveryMethod, setDeliveryMethod] = useState("standard");
   const [paymentMethod, setPaymentMethod] =
     useState("cod");
+
+  const [referenceNumber, setReferenceNumber] = useState("");
+  const [receiptImage, setReceiptImage] = useState("");
+  const qrReady = /^[A-Za-z0-9-]{6,64}$/.test(referenceNumber.trim()) && Boolean(receiptImage);
 
   const [submitting, setSubmitting] =
     useState(false);
@@ -170,7 +178,7 @@ function CheckoutContent({ user, profile }) {
   const subtotal = Number(cartTotal) || 0;
 
   const shippingFee =
-    cart.length > 0 ? SHIPPING_FEE : 0;
+    cart.length > 0 && deliveryMethod === "standard" ? SHIPPING_FEE : 0;
 
   const total = subtotal + shippingFee;
 
@@ -197,6 +205,11 @@ function CheckoutContent({ user, profile }) {
       return;
     }
 
+    if (paymentMethod === "qrph" && !qrReady) {
+      setOrderError("Enter a valid reference number and attach your receipt.");
+      return;
+    }
+
     submittingRef.current = true;
 
     setSubmitting(true);
@@ -218,6 +231,10 @@ function CheckoutContent({ user, profile }) {
         cart,
         form,
         paymentMethod,
+        deliveryMethod,
+        referenceNumber,
+        receiptImage,
+        expectedTotal: total,
       });
 
       clearCart();
@@ -567,7 +584,7 @@ function CheckoutContent({ user, profile }) {
                     name="notes"
                     value={form.notes}
                     onChange={handleChange}
-                    placeholder="Landmarks or special delivery instructions..."
+                    placeholder="Landmarks, delivery instructions, or pickup arrangements..."
                     rows={4}
                     maxLength={300}
                     disabled={submitting}
@@ -611,42 +628,32 @@ function CheckoutContent({ user, profile }) {
                   </h2>
 
                   <p className="text-xs text-gray-400 mt-1">
-                    Delivery within the Philippines.
+                    Choose standard delivery or self-pickup.
                   </p>
 
                 </div>
 
               </div>
 
-              <div className="flex items-center justify-between gap-4 border border-mocha bg-sand/20 rounded-xl p-5">
-
-                <div className="flex items-center gap-4">
-
-                  <div className="w-4 h-4 rounded-full border border-mocha flex items-center justify-center">
-
-                    <div className="w-2 h-2 rounded-full bg-mocha" />
-
-                  </div>
-
-                  <div>
-
-                    <p className="text-sm font-semibold text-onyx">
-                      Standard Delivery
-                    </p>
-
-                    <p className="text-xs text-gray-500 mt-1">
-                      Delivery schedule subject to confirmation.
-                    </p>
-
-                  </div>
-
-                </div>
-
-                <span className="text-sm font-semibold text-onyx">
-                  {formatPrice(shippingFee)}
-                </span>
-
-              </div>
+              <fieldset disabled={submitting} className="space-y-3">
+                <legend className="text-sm font-semibold text-onyx mb-3">Are you nearby and able to pick up your order at the owner's house?</legend>
+                {[
+                  { value: "standard", title: "No — Standard Delivery", description: "Regular courier delivery.", fee: formatPrice(SHIPPING_FEE) },
+                  { value: "personal", title: "Yes — Self-Pickup", description: "Collect your order directly from the owner.", fee: "FREE" },
+                ].map(option => (
+                  <label key={option.value} className={`flex items-center gap-3 border rounded-xl p-4 cursor-pointer ${deliveryMethod === option.value ? "border-mocha bg-sand/20" : "border-gray-200"}`}>
+                    <input type="radio" name="deliveryMethod" value={option.value} checked={deliveryMethod === option.value} onChange={() => {
+                      setDeliveryMethod(option.value);
+                      setReferenceNumber("");
+                      setReceiptImage("");
+                      setOrderError("");
+                    }} className="accent-mocha" />
+                    <div className="flex-1"><p className="text-sm font-semibold">{option.title}</p><p className="text-xs text-gray-500 mt-1">{option.description}</p></div>
+                    <span className="text-sm font-semibold">{option.fee}</span>
+                  </label>
+                ))}
+                {deliveryMethod === "personal" && <p className="text-xs text-mocha bg-sand/30 rounded-lg p-3">Free shipping applies to self-pickup only. Coordinate your pickup schedule and location with the owner before paying. Add your pickup details in Delivery Notes above.</p>}
+              </fieldset>
 
             </motion.div>
 
@@ -729,37 +736,19 @@ function CheckoutContent({ user, profile }) {
 
                 </label>
 
-                {/* Future GCash Integration */}
-
-                <div className="flex items-center gap-4 p-5 rounded-xl border border-gray-200 bg-gray-50 opacity-60">
-
-                  <input
-                    type="radio"
-                    name="paymentMethod"
-                    disabled
-                  />
-
-                  <div className="bg-[#007DFE] text-white text-xs font-bold px-3 py-2 rounded-lg">
-                    GCash
-                  </div>
-
+                <label className={`flex items-center gap-4 p-5 rounded-xl border cursor-pointer ${paymentMethod === "qrph" ? "border-mocha bg-sand/20" : "border-gray-200"}`}>
+                  <input type="radio" name="paymentMethod" value="qrph" checked={paymentMethod === "qrph"} disabled={submitting} onChange={() => { setPaymentMethod("qrph"); setOrderError(""); }} className="accent-mocha" />
+                  <QrCode size={27} className="text-mocha" />
                   <div className="flex-1">
-
-                    <p className="text-sm font-semibold text-onyx">
-                      GCash
-                    </p>
-
-                    <p className="text-xs text-gray-500 mt-1">
-                      Online wallet payment.
-                    </p>
-
+                    <p className="text-sm font-semibold text-onyx">QR Ph Payment</p>
+                    <p className="text-xs text-gray-500 mt-1">Scan, pay and attach your receipt.</p>
                   </div>
-
-                  <span className="text-[10px] bg-gray-200 text-gray-600 px-2 py-1 rounded-full whitespace-nowrap">
-                    Coming Soon
-                  </span>
-
-                </div>
+                </label>
+                {paymentMethod === "qrph" && (
+                  <fieldset disabled={submitting}>
+                    <QRPayment total={total} referenceNumber={referenceNumber} setReferenceNumber={setReferenceNumber} receiptImage={receiptImage} setReceiptImage={setReceiptImage} />
+                  </fieldset>
+                )}
 
               </div>
 
@@ -912,7 +901,7 @@ function CheckoutContent({ user, profile }) {
 
                   <span className="text-onyx font-medium">
 
-                    {formatPrice(shippingFee)}
+                    {deliveryMethod === "personal" ? "FREE" : formatPrice(shippingFee)}
 
                   </span>
 
@@ -1013,6 +1002,7 @@ function CheckoutContent({ user, profile }) {
                   submitting ||
                   inventoryLoading ||
                   Boolean(inventoryError) ||
+                  (paymentMethod === "qrph" && !qrReady) ||
                   cart.length === 0
                 }
                 className="w-full bg-onyx text-white rounded-xl py-4 mt-7 flex items-center justify-center gap-3 text-sm font-medium hover:bg-mocha transition-colors disabled:opacity-50 disabled:cursor-not-allowed"

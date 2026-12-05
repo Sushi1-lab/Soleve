@@ -16,11 +16,9 @@ export default function Shop() {
   const { products, loading, error } = useProducts();
 
   const [search, setSearch] = useState("");
-  const [selectedSize, setSelectedSize] = useState("All");
   const [sortBy, setSortBy] = useState("featured");
   const [inStockOnly, setInStockOnly] = useState(false);
 
-  const sizes = ["All", "S", "M", "L"];
 
   // Filter and sort Firebase products
   const filteredProducts = useMemo(() => {
@@ -41,14 +39,6 @@ export default function Shop() {
           .join(" ")
           .toLowerCase()
           .includes(keyword)
-      );
-    }
-
-    // Filter by available size
-    if (selectedSize !== "All") {
-      result = result.filter(
-        (product) =>
-          (product.stock?.[selectedSize] || 0) > 0
       );
     }
 
@@ -88,19 +78,17 @@ export default function Shop() {
     }
 
     return result;
-  }, [products, search, selectedSize, sortBy, inStockOnly]);
+  }, [products, search, sortBy, inStockOnly]);
 
   // Reset filters
   const resetFilters = () => {
     setSearch("");
-    setSelectedSize("All");
     setSortBy("featured");
     setInStockOnly(false);
   };
 
   const hasFilters =
     search !== "" ||
-    selectedSize !== "All" ||
     sortBy !== "featured" ||
     inStockOnly;
 
@@ -231,32 +219,7 @@ export default function Shop() {
         </div>
 
         {/* Product Filters */}
-        <div className="flex flex-wrap items-center justify-between gap-5 pb-6 mb-10 border-b border-gray-200">
-
-          {/* Size Filter */}
-          <div className="flex flex-wrap items-center gap-2">
-
-            <span className="text-xs uppercase tracking-widest text-mocha mr-3">
-              Size
-            </span>
-
-            {sizes.map((size) => (
-              <button
-                key={size}
-                type="button"
-                onClick={() => setSelectedSize(size)}
-                aria-pressed={selectedSize === size}
-                className={`min-w-11 px-4 py-2.5 border text-sm transition-all duration-300 ${
-                  selectedSize === size
-                    ? "bg-onyx text-white border-onyx"
-                    : "border-gray-300 text-onyx hover:border-onyx"
-                }`}
-              >
-                {size}
-              </button>
-            ))}
-
-          </div>
+        <div className="flex flex-wrap items-center justify-end gap-5 pb-6 mb-10 border-b border-gray-200">
 
           <div className="flex flex-wrap items-center gap-5">
 

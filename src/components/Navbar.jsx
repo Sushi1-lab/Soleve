@@ -14,7 +14,6 @@ import {
 
 import { useCart } from "../context/CartContext";
 
-import Logo from "./Logo";
 import AccountMenu from "./AccountMenu";
 
 export default function Navbar() {
@@ -89,7 +88,7 @@ export default function Navbar() {
   return (
     <header
       id="soleve-navbar"
-      className="sticky top-0 z-50 bg-white/95 backdrop-blur-md"
+      className="sticky top-0 z-50 bg-[#ffffff]"
     >
 
       {/* Announcement Bar */}
@@ -98,7 +97,7 @@ export default function Navbar() {
       </div>
 
       {/* Main Navigation */}
-      <nav className="max-w-7xl mx-auto px-4 lg:px-12 h-20 flex items-center justify-between">
+      <nav className="max-w-7xl mx-auto px-4 lg:px-12 h-20 flex items-center justify-between bg-white">
 
         {/* Mobile Menu */}
         <button
@@ -114,22 +113,32 @@ export default function Navbar() {
         </button>
 
         {/* SOLEVE Logo */}
-        <Link to="/" aria-label="SOLEVE homepage">
+        <Link
+          to="/"
+          aria-label="SOLEVE homepage"
+          className="flex shrink-0 items-center gap-2 lg:gap-3"
+        >
 
-          <Logo
-            variant="full"
-            className="hidden md:flex"
+          {/* Desktop Logo Icon */}
+          <img
+            src="/logo/soleve-icon-logo.png"
+            alt=""
+            className="hidden md:block w-[36px] lg:w-[48px] h-auto object-contain mix-blend-multiply"
+            draggable={false}
           />
 
-          <Logo
-            variant="text"
-            className="md:hidden"
+          {/* SOLEVE Wordmark */}
+          <img
+            src="/logo/soleve-text-logo.png"
+            alt="SOLEVE"
+            className="w-[140px] md:w-[155px] lg:w-[195px] h-auto object-contain mix-blend-multiply"
+            draggable={false}
           />
 
         </Link>
 
         {/* Desktop Navigation */}
-        <div className="hidden md:flex items-center gap-8">
+        <div className="hidden md:flex items-center gap-5 lg:gap-8">
 
           {links.map((link) => (
             <Link
@@ -154,7 +163,7 @@ export default function Navbar() {
         </div>
 
         {/* Navigation Actions */}
-        <div className="flex items-center gap-3 md:gap-5">
+        <div className="flex shrink-0 items-center gap-3 md:gap-5">
 
           {/* Search */}
           <Link

@@ -147,7 +147,7 @@ export default function AdminProducts() {
       await updateProduct(editingProduct.id, data);
       setMessage("Product updated successfully.");
     } else {
-      await createProduct(data);
+      await createProduct({ ...data, showInCollection: true });
       setMessage("Product created successfully.");
     }
 
@@ -173,6 +173,21 @@ export default function AdminProducts() {
     } catch (err) {
       console.error(err);
       setError("Unable to update product status.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleCollectionToggle(product) {
+    setBusyId(product.id);
+    setError("");
+    const showInCollection = product.showInCollection === false;
+    try {
+      await updateProduct(product.id, { showInCollection });
+      setMessage(showInCollection ? "Product added to Collections." : "Product hidden from Collections.");
+    } catch (err) {
+      console.error(err);
+      setError("Unable to update collection visibility.");
     } finally {
       setBusyId(null);
     }
@@ -361,7 +376,7 @@ export default function AdminProducts() {
 
             <div className="overflow-x-auto">
 
-              <table className="w-full min-w-[900px] text-left">
+              <table className="w-full min-w-[1000px] text-left">
 
                 {/* Table Headings */}
                 <thead className="bg-[#F7F6F3]">
@@ -376,6 +391,7 @@ export default function AdminProducts() {
                       "Large",
                       "Total",
                       "Status",
+                      "Collections",
                       "Actions",
                     ].map((heading) => (
                       <th
@@ -485,6 +501,24 @@ export default function AdminProducts() {
 
                       </td>
 
+                      {/* Collection Visibility */}
+                      <td className="px-5 py-5">
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={product.showInCollection !== false}
+                          aria-label={`Show ${product.name} in Collections`}
+                          disabled={Boolean(busyId)}
+                          onClick={() => handleCollectionToggle(product)}
+                          className="inline-flex items-center gap-2 text-xs text-gray-500 disabled:opacity-50"
+                        >
+                          <span className={`relative w-10 h-6 rounded-full transition-colors ${product.showInCollection !== false ? "bg-onyx" : "bg-gray-300"}`}>
+                            <span className={`absolute top-1 left-1 w-4 h-4 rounded-full bg-white transition-transform ${product.showInCollection !== false ? "translate-x-4" : "translate-x-0"}`} />
+                          </span>
+                          {product.showInCollection !== false ? "On" : "Off"}
+                        </button>
+                      </td>
+
                       {/* Product Actions */}
                       <td className="px-5 py-5">
 
@@ -563,7 +597,7 @@ export default function AdminProducts() {
                   {filteredProducts.length === 0 && (
                     <tr>
 
-                      <td colSpan={8}>
+                      <td colSpan={9}>
 
                         <div className="py-20 flex flex-col items-center text-center">
 

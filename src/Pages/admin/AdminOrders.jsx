@@ -36,6 +36,9 @@ import {
   rejectOrder,
   updateOrderStatus,
   verifyCODPayment,
+  subscribeToPaymentReceipt,
+  verifyQRPayment,
+  rejectQRPayment,
 } from "../../services/adminOrderService";
 
 const STATUS_OPTIONS = [
@@ -87,6 +90,10 @@ function getTotal(order) {
     order.estimatedTotal ??
     0
   );
+}
+
+function paymentLabel(method) {
+  return ({ cod: "Cash on Delivery", qrph: "QR Ph Payment", gcash: "GCash" })[method] || "Unknown";
 }
 
 function StatusBadge({ status }) {
@@ -194,6 +201,25 @@ function OrderDetailsModal({
   const [trackingNumber, setTrackingNumber] =
     useState(order.trackingNumber || "");
 
+  const isQR = order.paymentMethod === "qrph";
+  const [receipt, setReceipt] = useState(null);
+  const [receiptLoading, setReceiptLoading] = useState(isQR);
+  const [receiptError, setReceiptError] = useState("");
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => {
+    if (!isQR) return;
+    return subscribeToPaymentReceipt(order.id, (data) => {
+      setReceipt(data);
+      setReceiptLoading(false);
+      setReceiptError(data ? "" : "Receipt not found.");
+    }, (err) => {
+      setReceipt(null);
+      setReceiptLoading(false);
+      setReceiptError(err.message);
+    });
+  }, [order.id, isQR]);
+  const canReview = isQR && order.orderStatus === "Pending" && order.paymentStatus === "Awaiting Verification" && receipt?.status === "Awaiting Verification" && receipt?.customerId === order.customerId && receipt?.orderId === order.id && receipt?.amount === order.estimatedTotal;
+  const canConfirm = order.paymentMethod === "cod" || (isQR && order.paymentStatus === "Paid" && receipt?.status === "Paid");
   const address = order.shippingAddress || {};
 
   const items = Array.isArray(order.items)
@@ -254,6 +280,14 @@ function OrderDetailsModal({
         );
       }
 
+      if (action === "verifyQR") {
+        await verifyQRPayment(order.id);
+        setSuccess("QR payment verified successfully.");
+      }
+      if (action === "rejectQR") {
+        await rejectQRPayment(order.id, reason);
+        setSuccess("Payment rejected and order cancelled.");
+      }
       if (action === "payment") {
         await verifyCODPayment(order.id);
 
@@ -588,14 +622,28 @@ function OrderDetailsModal({
 
             <DetailRow label="Payment Method">
 
-              {order.paymentMethod === "cod"
-                ? "Cash on Delivery"
-                : order.paymentMethod === "gcash"
-                ? "GCash"
-                : "Unknown"}
+              {paymentLabel(order.paymentMethod)}
 
             </DetailRow>
 
+            <DetailRow label="Payment Status"><PaymentBadge status={order.paymentStatus} /></DetailRow>
+            {isQR && <div className="space-y-4 rounded-xl bg-gray-50 p-4">
+              {receiptLoading && <p className="text-sm">Loading receipt...</p>}
+              {receiptError && <p role="alert" className="text-sm text-red-600">{receiptError}</p>}
+              {receipt && <>
+                <DetailRow label="Transaction Reference">{receipt.referenceNumber}</DetailRow>
+                <button type="button" className="text-xs underline" onClick={async () => { try { await navigator.clipboard.writeText(receipt.referenceNumber); setSuccess("Reference copied."); } catch { setError("Unable to copy reference."); } }}>Copy reference</button>
+                <DetailRow label="Submitted Amount">{formatPrice(receipt.amount)}</DetailRow>
+                <DetailRow label="Receipt Status">{receipt.status}</DetailRow>
+                {receipt.rejectionReason && <p className="text-sm text-red-600">{receipt.rejectionReason}</p>}
+                {typeof receipt.receiptImage === "string" && receipt.receiptImage.startsWith("data:image/jpeg;base64,") && <button type="button" className="w-full" onClick={() => setExpanded(!expanded)}><img src={receipt.receiptImage} alt="Customer payment receipt" className={`mx-auto w-full object-contain rounded-lg ${expanded ? "" : "max-h-80"}`} /><span className="text-xs underline">{expanded ? "Reduce image" : "Enlarge receipt"}</span></button>}
+                <p className="text-xs text-amber-700">Check the actual incoming transaction in your bank or wallet, including amount and reference. A receipt alone is not proof of payment.</p>
+                {canReview && !action && <div className="grid grid-cols-2 gap-3">
+                  <button disabled={busy} onClick={() => selectAction("rejectQR")} className="border border-red-200 text-red-600 rounded-xl py-3 text-sm">Reject Payment</button>
+                  <button disabled={busy} onClick={() => selectAction("verifyQR")} className="bg-green-700 text-white rounded-xl py-3 text-sm">Verify Payment</button>
+                </div>}
+              </>}
+            </div>}
             <DetailRow label="Subtotal">
 
               {formatPrice(
@@ -736,7 +784,7 @@ function OrderDetailsModal({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
 
                   <button
-                    disabled={busy}
+                    disabled={busy || isQR}
                     onClick={() => selectAction("reject")}
                     className="border border-red-200 text-red-600 rounded-xl py-4 flex justify-center items-center gap-2 text-sm hover:bg-red-50"
                   >
@@ -748,9 +796,9 @@ function OrderDetailsModal({
                   </button>
 
                   <button
-                    disabled={busy}
+                    disabled={busy || !canConfirm}
                     onClick={() => selectAction("confirm")}
-                    className="bg-onyx text-white rounded-xl py-4 flex justify-center items-center gap-2 text-sm hover:bg-mocha"
+                    className="bg-onyx text-white rounded-xl py-4 flex justify-center items-center gap-2 text-sm hover:bg-mocha disabled:opacity-40"
                   >
 
                     <CheckCircle2 size={18} />
@@ -809,6 +857,8 @@ function OrderDetailsModal({
 
               <h3 className="font-semibold text-onyx">
 
+                {action === "verifyQR" && "Verify this QR payment?"}
+                {action === "rejectQR" && "Reject payment and cancel order?"}
                 {action === "confirm" &&
                   "Confirm this order?"}
 
@@ -836,7 +886,8 @@ function OrderDetailsModal({
 
               )}
 
-              {action === "reject" && (
+              {action === "verifyQR" && <p className="text-sm text-gray-600">Confirm only after checking actual funds received, the reference, and the full amount {formatPrice(getTotal(order))}.</p>}
+              {(action === "reject" || action === "rejectQR") && (
 
                 <textarea
                   value={reason}
@@ -904,7 +955,7 @@ function OrderDetailsModal({
                   disabled={
                     busy ||
                     (
-                      action === "reject" &&
+                      (action === "reject" || action === "rejectQR") &&
                       !reason.trim()
                     )
                   }
@@ -1480,7 +1531,7 @@ export default function AdminOrders() {
 
                       <p className="text-[10px] text-gray-400 uppercase mt-2">
 
-                        {order.paymentMethod}
+                        {paymentLabel(order.paymentMethod)}
 
                       </p>
 

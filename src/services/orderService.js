@@ -100,6 +100,10 @@ export async function createOrder({
   cart,
   form,
   paymentMethod = "cod",
+  deliveryMethod = "standard",
+  referenceNumber = "",
+  receiptImage = "",
+  expectedTotal,
 }) {
   const user = auth.currentUser;
 
@@ -107,8 +111,17 @@ export async function createOrder({
     throw new Error("Please sign in first.");
   }
 
-  if (paymentMethod !== "cod") {
-    throw new Error("Online payments are not available yet.");
+  if (!["cod", "qrph"].includes(paymentMethod)) {
+    throw new Error("Unsupported payment method.");
+  }
+  if (!["standard", "personal"].includes(deliveryMethod)) throw new Error("Invalid delivery method.");
+  const shippingFee = deliveryMethod === "personal" ? 0 : SHIPPING_FEE;
+  const isQR = paymentMethod === "qrph";
+  const reference = String(referenceNumber).trim().toUpperCase();
+  if (isQR && (!/^[A-Z0-9-]{6,64}$/.test(reference) ||
+      typeof receiptImage !== "string" || receiptImage.length > 280000 ||
+      !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(receiptImage))) {
+    throw new Error("A valid reference and compressed receipt are required.");
   }
 
   if (
@@ -202,6 +215,10 @@ export async function createOrder({
 
     const subtotal = subtotalCentavos / 100;
 
+    if (isQR && Math.round(expectedTotal * 100) !== subtotalCentavos + shippingFee * 100) {
+      throw new Error("The total changed. Do not pay again; contact SOLEVE if you already paid.");
+    }
+
     transaction.set(orderRef, {
       customerId: user.uid,
       customerName: form.fullName.trim(),
@@ -221,11 +238,12 @@ export async function createOrder({
       items: orderItems,
 
       estimatedSubtotal: subtotal,
-      estimatedShippingFee: SHIPPING_FEE,
-      estimatedTotal: subtotal + SHIPPING_FEE,
+      estimatedShippingFee: shippingFee,
+      estimatedTotal: subtotal + shippingFee,
 
-      paymentMethod: "cod",
-      paymentStatus: "Unpaid",
+      deliveryMethod,
+      paymentMethod,
+      paymentStatus: isQR ? "Awaiting Verification" : "Unpaid",
       orderStatus: "Pending",
       inventoryDeducted: false,
 
@@ -233,6 +251,20 @@ export async function createOrder({
       updatedAt: serverTimestamp(),
     });
 
+    if (isQR) {
+      transaction.set(doc(db, "paymentReceipts", orderId), {
+        orderId,
+        customerId: user.uid,
+        referenceNumber: reference,
+        receiptImage,
+        amount: subtotal + shippingFee,
+        status: "Awaiting Verification",
+        createdAt: serverTimestamp(),
+      });
+      transaction.set(doc(db, "paymentReferences", reference), {
+        orderId, customerId: user.uid, createdAt: serverTimestamp(),
+      });
+    }
     return orderId;
   });
 }
@@ -331,8 +363,9 @@ export async function confirmOrder(orderId) {
       throw new Error("This order has already been processed.");
     }
 
-    if (order.paymentMethod !== "cod") {
-      throw new Error("Unsupported payment method.");
+    if (order.paymentMethod !== "cod" &&
+        !(order.paymentMethod === "qrph" && order.paymentStatus === "Paid")) {
+      throw new Error("Verify QR payment before confirming the order.");
     }
 
     const items = normalizeItems(order.items);
@@ -406,7 +439,9 @@ export async function confirmOrder(orderId) {
 
     const subtotal = subtotalCentavos / 100;
 
-    const totalAmount = subtotal + SHIPPING_FEE;
+    const shippingFee = order.deliveryMethod === "personal" ? 0 : SHIPPING_FEE;
+    if (order.estimatedShippingFee !== shippingFee) throw new Error("Invalid shipping fee.");
+    const totalAmount = subtotal + shippingFee;
 
     if (
       Math.round(Number(order.estimatedTotal) * 100) !==
@@ -460,7 +495,7 @@ export async function confirmOrder(orderId) {
     transaction.update(orderRef, {
       items: verifiedItems,
       subtotal,
-      shippingFee: SHIPPING_FEE,
+      shippingFee: shippingFee,
       totalAmount,
       orderStatus: "Confirmed",
       inventoryDeducted: true,
