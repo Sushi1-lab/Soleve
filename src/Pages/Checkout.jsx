@@ -21,6 +21,7 @@ import {
   AlertCircle,
   MapPin,
   UserRound,
+  Clock,
 } from "lucide-react";
 
 import QRPayment from "../components/QRPayment";
@@ -157,6 +158,8 @@ function CheckoutContent({ user, profile }) {
     notes: "",
   });
 
+  const [preorderAccepted, setPreorderAccepted] = useState(false);
+
   const [deliveryMethod, setDeliveryMethod] = useState("standard");
   const [paymentMethod, setPaymentMethod] =
     useState("cod");
@@ -202,6 +205,11 @@ function CheckoutContent({ user, profile }) {
       inventoryError ||
       cart.length === 0
     ) {
+      return;
+    }
+
+    if (!preorderAccepted) {
+      setOrderError("Please acknowledge the pre-order notice before placing your order.");
       return;
     }
 
@@ -375,6 +383,32 @@ function CheckoutContent({ user, profile }) {
           </div>
 
         </motion.div>
+
+        {/* Pre-order Notice */}
+        <section aria-labelledby="preorder-heading" className="mb-8 rounded-2xl border border-[#DED0BF] bg-[#F6F0E7] p-6 md:p-8">
+          <div className="flex items-start gap-4">
+            <div className="w-11 h-11 shrink-0 rounded-xl bg-white/70 flex items-center justify-center">
+              <Clock size={23} className="text-mocha" />
+            </div>
+            <div className="flex-1">
+              <p className="text-[10px] uppercase tracking-[0.25em] text-mocha mb-2">Important order information</p>
+              <h2 id="preorder-heading" className="text-xl font-semibold text-onyx">Pre-order Only</h2>
+              <p className="mt-2 text-sm text-gray-600 leading-relaxed">All SOLEVE products are currently available for pre-order only.</p>
+              <div className="mt-4 flex items-center gap-3 text-mocha">
+                <Truck size={22} className="shrink-0" />
+                <div>
+                  <p className="text-xs">Estimated delivery or pickup availability</p>
+                  <p className="text-xl font-semibold text-onyx">1–2 weeks</p>
+                </div>
+              </div>
+              <p className="mt-3 text-xs text-gray-600 leading-relaxed">Timing may vary depending on product availability and courier schedules. Thank you for your patience and for supporting SOLEVE.</p>
+            </div>
+          </div>
+          <label className="mt-5 pt-5 border-t border-[#DED0BF] flex items-start gap-3 cursor-pointer text-sm text-onyx">
+            <input type="checkbox" checked={preorderAccepted} disabled={submitting} onChange={(e) => { setPreorderAccepted(e.target.checked); setOrderError(""); }} className="mt-0.5 w-4 h-4 shrink-0 accent-[#96785D]" />
+            <span>I understand that this is a pre-order and delivery or pickup availability may take 1–2 weeks.</span>
+          </label>
+        </section>
 
         <form
           onSubmit={handleSubmit}
@@ -744,7 +778,10 @@ function CheckoutContent({ user, profile }) {
                     <p className="text-xs text-gray-500 mt-1">Scan, pay and attach your receipt.</p>
                   </div>
                 </label>
-                {paymentMethod === "qrph" && (
+                {paymentMethod === "qrph" && !preorderAccepted && (
+                  <p className="text-sm text-mocha bg-sand/30 rounded-lg p-4">Please acknowledge the pre-order notice above to view payment instructions.</p>
+                )}
+                {paymentMethod === "qrph" && preorderAccepted && (
                   <fieldset disabled={submitting}>
                     <QRPayment total={total} referenceNumber={referenceNumber} setReferenceNumber={setReferenceNumber} receiptImage={receiptImage} setReceiptImage={setReceiptImage} />
                   </fieldset>
@@ -994,11 +1031,16 @@ function CheckoutContent({ user, profile }) {
 
               )}
 
+              {!preorderAccepted && (
+                <p className="mt-5 text-xs text-mocha leading-relaxed" role="status">Please acknowledge the pre-order notice at the top of checkout to place your order.</p>
+              )}
+
               {/* Place Order */}
 
               <button
                 type="submit"
                 disabled={
+                  !preorderAccepted ||
                   submitting ||
                   inventoryLoading ||
                   Boolean(inventoryError) ||

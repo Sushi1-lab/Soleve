@@ -1,3 +1,4 @@
+import FeedbackModal from "../components/FeedbackModal";
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -629,6 +630,8 @@ function OrderCard({ order, index }) {
           </motion.div>
 
         )}
+
+        {order.orderStatus === "Delivered" && <FeedbackModal order={order} />}
 
         {/* TOTAL AMOUNT */}
 
