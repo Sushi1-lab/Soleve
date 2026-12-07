@@ -36,6 +36,8 @@ import {
 
 import StatCard from "../../components/admin/StatCards";
 
+import MaintenanceToggle from "../../components/admin/MaintenanceToggle";
+
 const SIZES = ["S", "M", "L"];
 const LOW_STOCK_THRESHOLD = 5;
 
@@ -167,6 +169,8 @@ export default function AdminDashboard() {
 
   if (loading) {
     return (
+      <div className="space-y-8">
+        <MaintenanceToggle />
       <div className="min-h-[65vh] flex flex-col items-center justify-center gap-4">
 
         <LoaderCircle
@@ -179,11 +183,14 @@ export default function AdminDashboard() {
         </p>
 
       </div>
+      </div>
     );
   }
 
   if (error) {
     return (
+      <div className="space-y-8">
+        <MaintenanceToggle />
       <div className="min-h-[60vh] flex flex-col items-center justify-center text-center">
 
         <AlertTriangle
@@ -208,6 +215,7 @@ export default function AdminDashboard() {
           Try Again
         </button>
 
+      </div>
       </div>
     );
   }
@@ -247,6 +255,8 @@ export default function AdminDashboard() {
         </div>
 
       </motion.div>
+
+      <MaintenanceToggle />
 
       {/* Statistics Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
