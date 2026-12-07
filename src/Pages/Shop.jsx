@@ -1,13 +1,14 @@
-import { useState, useMemo } from "react";
-import { motion } from "framer-motion";
+import { useState, useMemo, useRef, useEffect } from "react";
 import {
   Search,
   ShoppingBag,
   SlidersHorizontal,
   X,
   ArrowUpRight,
+  ArrowDown,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
-import { Link } from "react-router-dom";
 
 import useProducts from "../hooks/useProducts";
 import { ProductCard } from "../components/Collections";
@@ -15,10 +16,37 @@ import { ProductCard } from "../components/Collections";
 export default function Shop() {
   const { products, loading, error } = useProducts();
 
+  const videoRef = useRef(null);
+  const [muted, setMuted] = useState(true);
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState("featured");
   const [inStockOnly, setInStockOnly] = useState(false);
 
+
+  // Play only while the video is visible and the tab is active.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    let visible = false;
+    const syncPlayback = () => {
+      if (visible && !document.hidden) {
+        video.play().catch(() => {});
+      } else {
+        video.pause();
+      }
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting && entry.intersectionRatio >= 0.25;
+      syncPlayback();
+    }, { threshold: [0, 0.25] });
+    observer.observe(video);
+    document.addEventListener("visibilitychange", syncPlayback);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", syncPlayback);
+      video.pause();
+    };
+  }, []);
 
   // Filter and sort Firebase products
   const filteredProducts = useMemo(() => {
@@ -95,49 +123,52 @@ export default function Shop() {
   return (
     <main className="min-h-screen bg-ivory">
 
-     {/* Shop Banner */}
-<section className="bg-ivory border-b border-gray-200">
-
-  <motion.div
-    initial={{ opacity: 0, y: 25 }}
-    animate={{ opacity: 1, y: 0 }}
-    transition={{ duration: 0.7 }}
-    className="max-w-7xl mx-auto px-6 md:px-12 lg:px-16 py-12 md:py-16"
-  >
-
-    {/* Breadcrumb */}
-    <div className="flex items-center gap-3 text-xs text-gray-500 mb-8">
-      <Link
-        to="/"
-        className="hover:text-onyx transition-colors"
-      >
-        Home
-      </Link>
-
-      <span>/</span>
-
-      <span className="text-onyx">Shop</span>
-    </div>
-
-    <p className="text-xs uppercase tracking-[0.3em] text-mocha mb-4">
-      The Everyday Edit
-    </p>
-
-    <h1 className="text-4xl md:text-6xl font-bold tracking-tight text-onyx">
-      Shop SOLEVE<span className="text-mocha">.</span>
-    </h1>
-
-    <p className="mt-4 max-w-lg text-gray-600 leading-relaxed">
-      Everyday essentials designed for comfort,
-      individuality, and effortless style.
-    </p>
-
-  </motion.div>
-
-</section>
+     {/* Cinematic video hero */}
+      <section className="bg-ivory px-4 sm:px-8 lg:px-12 pt-5 md:pt-8">
+        <div className="relative isolate mx-auto w-full max-w-[1440px] overflow-hidden rounded-xl md:rounded-2xl border border-black/10 text-white shadow-sm">
+        <video
+          src="/bgv1.mp4"
+          muted={muted}
+          loop
+          playsInline
+          preload="metadata"
+          ref={videoRef}
+          onVolumeChange={(event) => setMuted(event.currentTarget.muted)}
+          className="block w-full h-auto"
+        />
+        <div className="absolute inset-0 pointer-events-none bg-gradient-to-b from-black/20 via-transparent to-transparent" />
+        <div className="absolute inset-x-0 top-0 flex items-center justify-between px-3 py-3 md:px-6 md:py-5">
+          <span className="text-[10px] md:text-xs uppercase tracking-[0.3em]">The Everyday Edit</span>
+          <button
+            type="button"
+            aria-label={muted ? "Enable video sound" : "Mute video sound"}
+            title={muted ? "Enable sound" : "Mute sound"}
+            onClick={() => {
+              const video = videoRef.current;
+              if (!video) return;
+              video.muted = !video.muted;
+              setMuted(video.muted);
+              if (video.paused && !document.hidden) video.play().catch(() => {});
+            }}
+            className="w-10 h-10 md:w-11 md:h-11 rounded-full border border-white/60 bg-black/30 flex items-center justify-center hover:bg-white hover:text-onyx transition-colors"
+          >
+            {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+          </button>
+        </div>
+        </div>
+        <div className="flex justify-center pt-5 md:pt-7 pb-2 text-onyx">
+          <button type="button" onClick={() => document.getElementById("shop-collection")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" })}
+            className="group flex flex-col items-center gap-1 md:gap-3">
+            <span className="text-[9px] md:text-xs uppercase tracking-[0.3em]">Scroll to explore</span>
+            <span className="w-8 h-8 md:w-12 md:h-12 rounded-full border border-onyx/30 bg-transparent flex items-center justify-center group-hover:bg-onyx group-hover:text-white transition-colors">
+              <ArrowDown size={20} className="motion-safe:animate-bounce" />
+            </span>
+          </button>
+        </div>
+      </section>
 
       {/* Main Shop Content */}
-      <section className="max-w-7xl mx-auto px-6 md:px-12 lg:px-16 py-12 md:py-20">
+      <section id="shop-collection" className="scroll-mt-32 max-w-7xl mx-auto px-6 md:px-12 lg:px-16 py-12 md:py-20">
 
         {/* Shop Heading */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 mb-10">
@@ -148,7 +179,7 @@ export default function Shop() {
             </p>
 
             <h2 className="text-3xl md:text-4xl font-bold text-onyx">
-              All Products
+              Shop SOLEVE.
             </h2>
           </div>
 
